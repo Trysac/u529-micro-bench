@@ -49,24 +49,26 @@ ProcessOutput run_self(std::string_view test_name) {
   REQUIRE(pipe(fds.data()) == 0);
   posix_spawn_file_actions_t actions;
   REQUIRE(posix_spawn_file_actions_init(&actions) == 0);
-  REQUIRE(posix_spawn_file_actions_adddup2(&actions, fds[1], STDOUT_FILENO) == 0);
-  REQUIRE(posix_spawn_file_actions_addclose(&actions, fds[0]) == 0);
-  REQUIRE(posix_spawn_file_actions_addclose(&actions, fds[1]) == 0);
+  const int read_fd = fds.at(0);
+  const int write_fd = fds.at(1);
+  REQUIRE(posix_spawn_file_actions_adddup2(&actions, write_fd, STDOUT_FILENO) == 0);
+  REQUIRE(posix_spawn_file_actions_addclose(&actions, read_fd) == 0);
+  REQUIRE(posix_spawn_file_actions_addclose(&actions, write_fd) == 0);
   pid_t pid = 0;
   REQUIRE(posix_spawn(&pid, exe.c_str(), &actions, nullptr, argv.data(), environ) == 0);
   posix_spawn_file_actions_destroy(&actions);
-  close(fds[1]);
+  close(write_fd);
 
   ProcessOutput output;
   std::array<char, 4096> buffer{};
   for (;;) {
-    const ssize_t count = read(fds[0], buffer.data(), buffer.size());
+    const ssize_t count = read(read_fd, buffer.data(), buffer.size());
     if (count <= 0) {
       break;
     }
     output.text.append(buffer.data(), static_cast<std::size_t>(count));
   }
-  close(fds[0]);
+  close(read_fd);
   int status = 0;
   REQUIRE(waitpid(pid, &status, 0) == pid);
   output.exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
@@ -105,8 +107,9 @@ TEST_CASE("the example program runs as a separate process", "[example]") {
   CHECK(output.exit_code == 0);
   const auto json = find_marker_payload(output.text);
   CHECK(json == kExpectedJson);
-  const std::array<std::string_view, 7> fields{"\"name\"",       "\"median_ns\"", "\"mad_ns\"",    "\"ci_low_ns\"",
-                                               "\"ci_high_ns\"", "\"samples\"",   "\"iterations\""};
+  const std::array<std::string_view, 7> fields{
+      "\"name\"", "\"median_ns\"", "\"mad_ns\"", "\"ci_low_ns\"", "\"ci_high_ns\"", "\"samples\"", "\"iterations\"",
+  };
   std::size_t at = 0;
   for (const auto field : fields) {
     const auto pos = json.find(field, at);
