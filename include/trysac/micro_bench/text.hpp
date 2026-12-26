@@ -1,25 +1,25 @@
 /// @file
-/// @brief Text helpers of this library.
+/// @brief Text rendering of results: JSON with a fixed field order and verdict names.
 #pragma once
 
-#include <stdexcept>
 #include <string>
 #include <string_view>
 
-/// @brief The public API of this library.
-namespace trysac::micro_bench {
+#include "trysac/micro_bench/types.hpp"
 
-/// @brief The input is empty or holds only whitespace; `what()` is `input is blank`.
-class BlankInputError : public std::invalid_argument {
- public:
-  /// @brief Creates the error with the message `input is blank`.
-  BlankInputError();
-};
+namespace microbench {
 
-/// @brief Trims surrounding ASCII whitespace and lower-cases the ASCII letters of `input`.
-/// @param input The text to normalize.
-/// @return The trimmed, lower-cased text.
-/// @throws BlankInputError when nothing is left after trimming, instead of an empty string.
-[[nodiscard]] std::string normalize(std::string_view input);
+/// @brief Renders a result as one line of JSON with the fields in a fixed order: `name`, `median_ns`, `mad_ns`,
+/// `ci_low_ns`, `ci_high_ns`, `samples`, `iterations`.
+/// @param result The result to render.
+/// @return The JSON text, without spaces or a trailing newline.
+/// @throws Error `invalid_name` (empty, too long or not valid UTF-8) or `invalid_result` (a non-finite number).
+[[nodiscard]] std::string to_json(const Result& result);
 
-}  // namespace trysac::micro_bench
+/// @brief The name of a verdict: `faster`, `slower` or `inconclusive`.
+/// @param verdict The verdict.
+/// @return The name.
+/// @throws Error `invalid_result` for a value that is not a `Verdict` enumerator.
+[[nodiscard]] std::string_view verdict_name(Verdict verdict);
+
+}  // namespace microbench

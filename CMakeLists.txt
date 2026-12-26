@@ -30,25 +30,27 @@ if(FABRICA_COVERAGE)
   target_compile_options(micro_bench PRIVATE -fprofile-instr-generate -fcoverage-mapping)
 endif()
 
-# Tests: every tests/**/*.cpp except fixtures, in one Catch2 executable. FABRICA_CI=1 at configure time also runs the
-# CI-only conformance tier (test cases tagged [conformance]); the local gates and coverage skip it.
-enable_testing()
-file(GLOB_RECURSE FABRICA_TEST_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/tests/*.cpp")
-list(FILTER FABRICA_TEST_SOURCES EXCLUDE REGEX "/tests/fixtures/")
-add_executable(unit_tests ${FABRICA_TEST_SOURCES})
-target_compile_options(unit_tests PRIVATE ${FABRICA_WARNINGS})
-target_link_libraries(unit_tests PRIVATE micro_bench ${FABRICA_TEST_TARGETS})
-if(FABRICA_COVERAGE)
-  target_link_options(unit_tests PRIVATE -fprofile-instr-generate)
+if(PROJECT_IS_TOP_LEVEL)
+  # Tests: every tests/**/*.cpp except fixtures, in one Catch2 executable. FABRICA_CI=1 at configure time also runs the
+  # CI-only conformance tier (test cases tagged [conformance]); the local gates and coverage skip it.
+  enable_testing()
+  file(GLOB_RECURSE FABRICA_TEST_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/tests/*.cpp")
+  list(FILTER FABRICA_TEST_SOURCES EXCLUDE REGEX "/tests/fixtures/")
+  add_executable(unit_tests ${FABRICA_TEST_SOURCES})
+  target_compile_options(unit_tests PRIVATE ${FABRICA_WARNINGS})
+  target_link_libraries(unit_tests PRIVATE micro_bench ${FABRICA_TEST_TARGETS})
+  if(FABRICA_COVERAGE)
+    target_link_options(unit_tests PRIVATE -fprofile-instr-generate)
+  endif()
+  if("$ENV{FABRICA_CI}" STREQUAL "1")
+    set(FABRICA_TEST_FILTER)
+  else()
+    set(FABRICA_TEST_FILTER "~[conformance]")
+  endif()
+  # A fixed seed keeps the generated property inputs the same on every run.
+  add_test(NAME unit_tests COMMAND unit_tests --rng-seed 20260101 ${FABRICA_TEST_FILTER})
+  set_tests_properties(
+    unit_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+                          ENVIRONMENT "LLVM_PROFILE_FILE=${PROJECT_BINARY_DIR}/coverage/%p.profraw"
+  )
 endif()
-if("$ENV{FABRICA_CI}" STREQUAL "1")
-  set(FABRICA_TEST_FILTER)
-else()
-  set(FABRICA_TEST_FILTER "~[conformance]")
-endif()
-# A fixed seed keeps the generated property inputs the same on every run.
-add_test(NAME unit_tests COMMAND unit_tests --rng-seed 20260101 ${FABRICA_TEST_FILTER})
-set_tests_properties(
-  unit_tests PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
-                        ENVIRONMENT "LLVM_PROFILE_FILE=${PROJECT_BINARY_DIR}/coverage/%p.profraw"
-)

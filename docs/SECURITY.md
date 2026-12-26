@@ -2,27 +2,31 @@
 
 ## Threat model
 
-`micro-bench` is a pure library without I/O. The main risks are:
+`micro-bench` is a library without network or file I/O. Its inputs are benchmark names, option values, sample vectors and results supplied by the caller.
 
-- **Supply chain**: a compromised dependency, vcpkg port or CI action. Mitigation: standard
-  library only, every vcpkg port pinned by `vcpkg.json`'s `builtin-baseline` and each direct
-  dependency by an exact override, OSV advisories over the upstream release of every installed
-  port and OSV-Scanner over the repository in the gates, Dependabot weekly updates, actions
-  pinned by commit SHA, minimal workflow permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Memory and injection bugs**: buffer overflows, format strings, command injection.
-  Mitigation: clang-tidy (bugprone, cert, clang-analyzer and cppcoreguidelines checks) and the
-  compiler with warnings as errors, and the factory's Semgrep rules
-  (`.semgrep/factory-rules.yml`, `nosemgrep` ignored): no `system`/`popen`, no unbounded
-  `strcpy`/`sprintf`, no non-literal format strings; fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and throw
-  explicit, documented exceptions; use `std::string`, `std::string_view` and bounds-checked
-  access instead of raw buffers.
+### Defended
+
+- **Untrusted input**: names, options, samples and results are validated. Invalid values throw `microbench::Error` with a stable `code()`: `invalid_name`, `invalid_option`, `empty_samples`, `input_too_large`, `non_finite_sample` and `invalid_result`.
+- **Size limits**: names are bounded by `kMaxNameLength`, samples by `kMaxSamples` (10000), bootstrap resamples by `kMaxResamples` (100000), statistics inputs by `kMaxStatisticsInput`, iterations by `kMaxIterations` (2^40) and sample time by 60 s.
+- **Malformed text in output**: `to_json` requires valid UTF-8 names with no overlong forms, no surrogates and nothing above U+10FFFF, and escapes quotes, backslashes and control characters.
+- **Non-finite numbers**: NaN and infinite values are rejected before they reach the JSON output or the comparison.
+- **Memory safety**: the code uses `std::string`, `std::vector` and `at()` access rather than raw buffers.
+
+### Not defended
+
+- **Timing and side channels**: the harness measures wall-clock time and does not hide timing from other code on the same machine.
+- **Clock manipulation**: a clock that goes backwards is treated as zero elapsed time; the library does not detect a clock that is tampered with.
+- **Optimizer behaviour**: `do_not_optimize` is a best-effort barrier. Its effect is not proven by the tests.
+- **Bootstrap determinism is not secrecy**: the fixed seed makes results repeatable and is not a cryptographic generator.
+- **Trust of the caller**: the caller's function under test runs with the caller's privileges; the library does not sandbox it.
+
+### Supply chain and tooling
+
+- The library uses the standard library only. Build tools are pinned by `vcpkg.json`'s `builtin-baseline`, with exact overrides for direct dependencies.
+- Gates run clang-tidy and the compiler with warnings as errors. The factory's Semgrep rules check for `system`, `popen`, unbounded `strcpy` and `sprintf`, and non-literal format strings.
+- `gitleaks` scans for secrets locally and in CI. `.env` files are git-ignored.
+- CI workflow actions are pinned by commit SHA, and Dependabot checks updates weekly.
 
 ## Publishing
 
-Releases are git tags; publishing to a vcpkg registry or ConanCenter needs a maintainer account
-and a reviewed port, which are never stored in the repository.
-
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+Releases are git tags. Publishing to a vcpkg registry or ConanCenter needs a maintainer account and a reviewed port, which are never stored in the repository.
