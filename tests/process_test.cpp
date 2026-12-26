@@ -18,10 +18,6 @@
 #include "fake_clock.hpp"
 #include "trysac/micro_bench/microbench.hpp"
 
-#ifdef __linux__
-extern "C" char** environ;
-#endif
-
 namespace {
 
 constexpr std::string_view kMarker = "MICROBENCH_JSON ";
