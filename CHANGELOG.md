@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Add the `microbench` C++20 harness: `run` with an injectable clock and calibration, `median`, `mad`, a seeded bootstrap interval, `compare`, `to_json` and `do_not_optimize`.
 - Initial project structure from the factory utility template.

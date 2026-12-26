@@ -1,16 +1,15 @@
 # micro-bench
 
-> Header-only C++20 microbenchmark harness that reports median, MAD and a bootstrap interval instead of a mean skewed by outliers C++20 library `micro-bench`, namespace `trysac::micro_bench`, CMake target
-> `trysac::micro_bench`, MIT licensed, standard library only.
+> Header-based C++20 microbenchmark harness that reports median, MAD and a fixed-seed bootstrap interval instead of a mean skewed by outliers. C++20 library `micro-bench`, namespace `microbench` (also `trysac::micro_bench`), CMake target `trysac::micro_bench`, MIT licensed, standard library only.
 
 ## Docs
 
-- [README](README.md): problem, install, usage example
-- [AGENTS](AGENTS.md): commands, folder map, conventions, limits
-- [Architecture](docs/ARCHITECTURE.md): shape of the library and its public API
-- [Testing](docs/TESTING.md): how to run and extend the tests
+- [README](README.md): problem, install, usage example, public API, errors and limits
+- [Architecture](docs/ARCHITECTURE.md): layout of the library and the flow of `run`
+- [Testing](docs/TESTING.md): test files and how to run them
+- [Security](docs/SECURITY.md): threat model with defended and undefended areas
+- [Project](docs/PROJECT.md): objective, scope and out-of-scope
 
 ## Optional
 
 - [Stack](docs/STACK.md): tools used and discarded
-- [Changelog](CHANGELOG.md): release history
