@@ -24,19 +24,18 @@ concept BenchmarkClock = requires {
   { C::now() } -> std::same_as<typename C::time_point>;
 };
 
+/// @brief Sink written by `do_not_optimize`. An inline namespace-scope variable avoids the unused-but-set warning
+/// a local static triggers.
+inline volatile const void* do_not_optimize_sink = nullptr;
+
 /// @brief Makes the optimizer assume that `value` is read, so the computation producing it is kept.
 /// @tparam T Any type.
 /// @param value The value to keep alive.
 template <class T>
 void do_not_optimize(const T& value) {
-#if defined(__GNUC__) || defined(__clang__)
-  // An empty asm statement is the only way to make the optimizer assume a read without emitting one.
-  // NOLINTNEXTLINE(portability-no-assembler): the other branch is the portable fallback.
-  __asm__ __volatile__("" : : "g"(std::addressof(value)) : "memory");
-#else
-  static_cast<void>(
-      *static_cast<const volatile unsigned char*>(static_cast<const volatile void*>(std::addressof(value))));
-#endif
+  // Portable barrier: a volatile store of the address forces the value to exist in memory, so the computation
+  // producing it is kept.
+  do_not_optimize_sink = std::addressof(value);
 }
 
 /// @brief Calibrates, samples and summarizes a function.
