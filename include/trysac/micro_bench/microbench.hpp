@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <chrono>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,18 +26,20 @@ concept BenchmarkClock = requires {
   { C::now() } -> std::same_as<typename C::time_point>;
 };
 
-/// @brief Sink written by `do_not_optimize`. An inline namespace-scope variable avoids the unused-but-set warning
-/// a local static triggers.
-inline volatile const void* do_not_optimize_sink = nullptr;
+/// @brief Byte written by `do_not_optimize`: one volatile store per byte of the value. Thread-local, so concurrent
+/// callers do not race.
+inline thread_local volatile unsigned char do_not_optimize_sink = 0;
 
 /// @brief Makes the optimizer assume that `value` is read, so the computation producing it is kept.
-/// @tparam T Any type.
+/// @tparam T Any trivially copyable type.
 /// @param value The value to keep alive.
+/// @note Every byte of the object representation is read and stored with a volatile store, so the compiler must
+/// materialize the whole value. Cost is one volatile store per byte of `T`.
 template <class T>
 void do_not_optimize(const T& value) {
-  // Portable barrier: a volatile store of the address forces the value to exist in memory, so the computation
-  // producing it is kept.
-  do_not_optimize_sink = std::addressof(value);
+  for (const std::byte byte : std::as_bytes(std::span<const T, 1>{std::addressof(value), 1})) {
+    do_not_optimize_sink = std::to_integer<unsigned char>(byte);
+  }
 }
 
 /// @brief Calibrates, samples and summarizes a function.
