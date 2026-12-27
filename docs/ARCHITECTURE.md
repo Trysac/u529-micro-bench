@@ -24,5 +24,5 @@
 - The bootstrap uses SplitMix64 with a fixed default seed. The standard distributions are not portable between standard libraries, so the generator is local and gives the same interval on every platform.
 - `compare` uses closed intervals: touching intervals are `inconclusive`.
 - Every public function that takes caller data enforces a named limit and throws `Error` with a stable `code()`. `Error` derives from `std::invalid_argument`.
-- `do_not_optimize` takes the address of the value in an empty inline-asm statement with a memory clobber on GCC and clang, and reads one byte through a volatile pointer elsewhere.
+- `do_not_optimize` stores every byte of the value's own object representation with a volatile store to a thread-local sink, so the compiler must compute the value. It uses no inline asm and no casts. Only the object's own bytes are kept: heap memory the value points to (e.g. a `std::string` buffer) is not. Cost is one volatile store per byte of the value.
 - The process test starts the unit-test binary itself (Linux only, `posix_spawn`, no shell) with one test case selected, and parses the JSON line it prints. The build definition does not provide a separate example executable.

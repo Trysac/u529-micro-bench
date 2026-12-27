@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <chrono>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,19 +26,21 @@ concept BenchmarkClock = requires {
   { C::now() } -> std::same_as<typename C::time_point>;
 };
 
+/// @brief Byte written by `do_not_optimize`: one volatile store per byte of the value. Thread-local, so concurrent
+/// callers do not race.
+inline thread_local volatile unsigned char do_not_optimize_sink = 0;
+
 /// @brief Makes the optimizer assume that `value` is read, so the computation producing it is kept.
-/// @tparam T Any type.
+/// @tparam T Any object type.
 /// @param value The value to keep alive.
+/// @note Every byte of the object's own representation is stored with a volatile store, so the compiler must
+/// materialize the whole value. Heap memory the value points to is not kept. Cost is one volatile store per byte of
+/// `T`.
 template <class T>
 void do_not_optimize(const T& value) {
-#if defined(__GNUC__) || defined(__clang__)
-  // An empty asm statement is the only way to make the optimizer assume a read without emitting one.
-  // NOLINTNEXTLINE(portability-no-assembler): the other branch is the portable fallback.
-  __asm__ __volatile__("" : : "g"(std::addressof(value)) : "memory");
-#else
-  static_cast<void>(
-      *static_cast<const volatile unsigned char*>(static_cast<const volatile void*>(std::addressof(value))));
-#endif
+  for (const std::byte byte : std::as_bytes(std::span<const T, 1>{std::addressof(value), 1})) {
+    do_not_optimize_sink = std::to_integer<unsigned char>(byte);
+  }
 }
 
 /// @brief Calibrates, samples and summarizes a function.

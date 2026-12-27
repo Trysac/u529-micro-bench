@@ -41,7 +41,7 @@ The API (all in namespace `microbench`, also available as `trysac::micro_bench`)
 | `compare(a, b)` | Returns `faster`, `slower` or `inconclusive`. Overlapping or touching intervals are always `inconclusive`. |
 | `to_json(result)` | One line of JSON with the fields in a fixed order: `name`, `median_ns`, `mad_ns`, `ci_low_ns`, `ci_high_ns`, `samples`, `iterations`. |
 | `verdict_name(verdict)` | Returns `faster`, `slower` or `inconclusive`. |
-| `do_not_optimize(value)` | Tells the optimizer that the value is used, so the computation is kept. |
+| `do_not_optimize(value)` | Tells the optimizer that the value is used, so the computation that produces its own bytes is kept (one volatile store per byte). Heap memory the value points to is not kept. |
 
 Calibration starts at one iteration and doubles it until one sample lasts at least `options.min_sample_time`. With a fake clock that advances 100 ns per call and a minimum of 1000 ns it stops at 16 iterations.
 
