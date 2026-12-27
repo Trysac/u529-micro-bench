@@ -31,10 +31,11 @@ concept BenchmarkClock = requires {
 inline thread_local volatile unsigned char do_not_optimize_sink = 0;
 
 /// @brief Makes the optimizer assume that `value` is read, so the computation producing it is kept.
-/// @tparam T Any trivially copyable type.
+/// @tparam T Any object type.
 /// @param value The value to keep alive.
-/// @note Every byte of the object representation is read and stored with a volatile store, so the compiler must
-/// materialize the whole value. Cost is one volatile store per byte of `T`.
+/// @note Every byte of the object's own representation is stored with a volatile store, so the compiler must
+/// materialize the whole value. Heap memory the value points to is not kept. Cost is one volatile store per byte of
+/// `T`.
 template <class T>
 void do_not_optimize(const T& value) {
   for (const std::byte byte : std::as_bytes(std::span<const T, 1>{std::addressof(value), 1})) {

@@ -16,7 +16,7 @@
 
 - **Timing and side channels**: the harness measures wall-clock time and does not hide timing from other code on the same machine.
 - **Clock manipulation**: a clock that goes backwards is treated as zero elapsed time; the library does not detect a clock that is tampered with.
-- **Optimizer behaviour**: `do_not_optimize` is a best-effort barrier. Its effect is not proven by the tests.
+- **Optimizer behaviour**: `do_not_optimize` relies on the optimizer keeping volatile stores of the value's bytes. Checked in the assembly for GCC 16 at -O2 and -O3 only; clang was not available, so clang is unverified. The unit tests do not check the generated code. Heap memory the value points to is not kept.
 - **Bootstrap determinism is not secrecy**: the fixed seed makes results repeatable and is not a cryptographic generator.
 - **Trust of the caller**: the caller's function under test runs with the caller's privileges; the library does not sandbox it.
 
